@@ -8,6 +8,7 @@ import { normalizeCode } from "@/lib/classCode";
 import { fetchOpenExercises, hasSessionFor, type ExerciseRow } from "@/lib/openExercises";
 import { IdentityError, PIN_MAX, claimIdentity, pinProblem } from "@/lib/identity";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
+import { JoinQrCode } from "@/components/JoinQrCode";
 import type { ClassDoc, CourseDoc, StudentSession } from "@/lib/types";
 
 export default function JoinPage() {
@@ -156,7 +157,7 @@ export default function JoinPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-tw-bg relative">
-      <div className="w-[480px] bg-white border border-tw-grey-light rounded-2xl p-12 flex flex-col gap-6">
+      <div className="w-[480px] max-w-full bg-white border border-tw-grey-light rounded-2xl p-12 flex flex-col gap-6">
         <div className="flex flex-col gap-1">
           <span className="font-display text-sm tracking-wide text-tw-blue">TECHNIKUM WIEN</span>
           <h1 className="font-display text-3xl text-tw-navy m-0">Collaborative Writing</h1>
@@ -240,6 +241,7 @@ export default function JoinPage() {
           </button>
         </form>
         )}
+        <JoinQrCode />
         <PrivacyNotice />
       </div>
       <a
