@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { addDoc, collection, doc, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { colorFor, isTeacherColor } from "@/lib/colors";
 import type { Anchor } from "@/lib/doc";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import type { FeedbackDoc, FeedbackKind } from "@/lib/types";
 
 interface Props {
@@ -146,6 +147,48 @@ export function FeedbackThread({ classId, groupId, studentId, alias, colorIndex,
   }
   const [draft, setDraft] = useState("");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  /** The comment being changed right now (only the author's own comments can be), and its new wording. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  function startEdit(entry: FeedbackEntry) {
+    setEditingId(entry.id);
+    setEditDraft(entry.text);
+    setEditError(null);
+  }
+
+  async function saveEdit(entry: FeedbackEntry) {
+    const text = editDraft.trim();
+    if (!text || editBusy) return;
+    if (text === entry.text) {
+      setEditingId(null);
+      return;
+    }
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      await updateDoc(doc(db, "classes", classId, "groups", groupId, "feedback", entry.id), {
+        text,
+        editedAt: Date.now(),
+      });
+      setEditingId(null);
+    } catch (err) {
+      console.error(err);
+      setEditError("The change could not be saved. If the exercise is closed, comments can no longer be changed.");
+    }
+    setEditBusy(false);
+  }
+
+  async function deleteEntry(entryId: string) {
+    try {
+      await deleteDoc(doc(db, "classes", classId, "groups", groupId, "feedback", entryId));
+    } catch (err) {
+      console.error(err);
+      setEditError("The comment could not be deleted. If the exercise is closed, comments can no longer be changed.");
+    }
+  }
 
   async function post() {
     if (!draft.trim() || !studentId || !alias) return;
@@ -174,6 +217,7 @@ export function FeedbackThread({ classId, groupId, studentId, alias, colorIndex,
             {teacherOnly ? "No comments from your teacher yet." : "No feedback yet."}
           </p>
         )}
+        {editError && editingId === null && <p className="m-0 mb-1 text-sm text-[#C1440E]">{editError}</p>}
         {entries.map((entry, i) => (
           <div
             key={entry.id}
@@ -190,8 +234,22 @@ export function FeedbackThread({ classId, groupId, studentId, alias, colorIndex,
               >
                 {entry.alias}
               </span>
+              {!readOnly && !!studentId && entry.studentId === studentId && editingId !== entry.id && (
+                <span className="ml-auto flex items-center gap-3">
+                  <button type="button" className="text-xs text-tw-blue underline" onClick={() => startEdit(entry)}>
+                    Edit
+                  </button>
+                  <ConfirmAction
+                    label="Delete"
+                    ariaLabel="Delete this comment"
+                    question="Delete this comment?"
+                    confirmLabel="Yes, delete"
+                    onConfirm={() => deleteEntry(entry.id)}
+                  />
+                </span>
+              )}
               {canTick && (
-                <label className="ml-auto flex items-center gap-1.5 text-sm text-tw-navy cursor-pointer">
+                <label className={`${!readOnly && !!studentId && entry.studentId === studentId && editingId !== entry.id ? "" : "ml-auto "}flex items-center gap-1.5 text-sm text-tw-navy cursor-pointer`}>
                   <input
                     type="checkbox"
                     checked={!!entry.done}
@@ -203,7 +261,36 @@ export function FeedbackThread({ classId, groupId, studentId, alias, colorIndex,
               )}
             </div>
             {entry.quote && <QuotedText quote={entry.quote} />}
-            <p className="m-0 text-[15px] leading-relaxed">{entry.text}</p>
+            {editingId === entry.id ? (
+              <div className="flex flex-col gap-2">
+                <textarea
+                  className="tw-field"
+                  style={{ minHeight: 70 }}
+                  value={editDraft}
+                  autoFocus
+                  onChange={(e) => setEditDraft(e.target.value)}
+                />
+                {editError && <p className="m-0 text-sm text-[#C1440E]">{editError}</p>}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="tw-btn tw-btn-primary"
+                    disabled={!editDraft.trim() || editBusy}
+                    onClick={() => saveEdit(entry)}
+                  >
+                    {editBusy ? "Saving…" : "Save change"}
+                  </button>
+                  <button type="button" className="tw-btn tw-btn-secondary" disabled={editBusy} onClick={() => setEditingId(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="m-0 text-[15px] leading-relaxed">
+                {entry.text}
+                {entry.editedAt && <span className="ml-2 text-xs text-tw-grey">(edited)</span>}
+              </p>
+            )}
           </div>
         ))}
       </div>

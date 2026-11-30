@@ -98,6 +98,8 @@ export interface FeedbackDoc {
   /** Ticked by the group the comment is about when they have dealt with it (done / accepted / changed). */
   done?: boolean;
   doneAt?: number;
+  /** Set when the author changed the wording of their comment afterwards (shown as "edited"). */
+  editedAt?: number;
 }
 
 export interface StudentSession {
