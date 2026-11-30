@@ -8,6 +8,8 @@ import { db } from "@/lib/firebase";
 import { colorFor } from "@/lib/colors";
 import { saveOriginalText } from "@/lib/snapshot";
 import { PinResetPanel } from "@/components/PinResetPanel";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { deleteGroup, removeStudent } from "@/lib/manageRoster";
 import type { ClassDoc, GroupDoc, StudentDoc } from "@/lib/types";
 
 type GroupRow = GroupDoc & { id: string };
@@ -137,6 +139,31 @@ export default function TeacherDashboardPage() {
         await updateDoc(studentRef, { groupId: target });
         setPlaceMessage(`${student?.alias ?? "Student"} is now in ${groupName(target)}.`);
       }
+    } catch (err) {
+      console.error(err);
+      setPlaceMessage("That didn't work. Please try again.");
+    }
+  }
+
+  /** Takes a student out of the exercise (for example someone who joined twice). Their text stays. */
+  async function removeStudentFromClass(studentId: string) {
+    const alias = students.find((s) => s.id === studentId)?.alias ?? "Student";
+    try {
+      await removeStudent(classId, studentId);
+      setPlaceMessage(`${alias} was removed from this exercise.`);
+    } catch (err) {
+      console.error(err);
+      setPlaceMessage("That didn't work. Please try again.");
+    }
+  }
+
+  /** Deletes a group that has no students. */
+  async function removeGroup(groupId: string) {
+    if (!classData) return;
+    const name = groupName(groupId);
+    try {
+      await deleteGroup(classId, { id: groupId }, groups, classData);
+      setPlaceMessage(`${name} was deleted.`);
     } catch (err) {
       console.error(err);
       setPlaceMessage("That didn't work. Please try again.");
@@ -373,6 +400,13 @@ export default function TeacherDashboardPage() {
                     ))}
                     <option value={NEW_GROUP}>+ New group</option>
                   </select>
+                  <ConfirmAction
+                    label="Remove"
+                    ariaLabel={`Remove ${s.alias} from this exercise`}
+                    question={`Remove ${s.alias}?`}
+                    confirmLabel="Yes, remove"
+                    onConfirm={() => removeStudentFromClass(s.id)}
+                  />
                 </div>
               ))}
             </div>
@@ -559,6 +593,13 @@ export default function TeacherDashboardPage() {
                         <option value={NEW_GROUP}>to a new group</option>
                         <option value={NO_GROUP}>out of the group</option>
                       </select>
+                      <ConfirmAction
+                        label="Remove"
+                        ariaLabel={`Remove ${m.alias} from this exercise`}
+                        question={`Remove ${m.alias}?`}
+                        confirmLabel="Yes, remove"
+                        onConfirm={() => removeStudentFromClass(m.id)}
+                      />
                     </div>
                   ))}
                 </div>
@@ -603,6 +644,17 @@ export default function TeacherDashboardPage() {
                     >
                       {isHot ? "Projecting Now" : "Project to Class"}
                     </button>
+                  )}
+                  {members.length === 0 && studentsLoaded && (
+                    <span className="ml-auto">
+                      <ConfirmAction
+                        label="Delete group"
+                        ariaLabel={`Delete ${g.name}`}
+                        question={`Delete ${g.name}? Any text in it is deleted too.`}
+                        confirmLabel="Yes, delete"
+                        onConfirm={() => removeGroup(g.id)}
+                      />
+                    </span>
                   )}
                 </div>
               </div>

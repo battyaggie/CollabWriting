@@ -15,6 +15,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { colorFor } from "@/lib/colors";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { deleteGroup, removeStudent } from "@/lib/manageRoster";
 import type { ClassDoc, GroupDoc, StudentDoc } from "@/lib/types";
 
 type StudentRow = StudentDoc & { id: string };
@@ -111,6 +113,11 @@ export default function AssignGroupsPage() {
     });
   }
 
+  async function removeGroup(groupId: string) {
+    if (!classData) return;
+    await deleteGroup(classId, { id: groupId }, groups, classData);
+  }
+
   async function startSession() {
     if (groups.length === 0) return;
     await updateDoc(doc(db, "classes", classId), {
@@ -166,8 +173,24 @@ export default function AssignGroupsPage() {
                       </option>
                     ))}
                   </select>
+                  <ConfirmAction
+                    label="Remove"
+                    ariaLabel={`Remove ${s.alias} from this exercise`}
+                    question={`Remove ${s.alias}?`}
+                    confirmLabel="Yes, remove"
+                    onConfirm={() => removeStudent(classId, s.id)}
+                  />
                 </div>
               ))}
+              {(byGroup.get(g.id) ?? []).length === 0 && (
+                <ConfirmAction
+                  label="Delete group"
+                  ariaLabel={`Delete ${g.name}`}
+                  question={`Delete ${g.name}?`}
+                  confirmLabel="Yes, delete"
+                  onConfirm={() => removeGroup(g.id)}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -196,6 +219,13 @@ export default function AssignGroupsPage() {
                     </option>
                   ))}
                 </select>
+                <ConfirmAction
+                  label="Remove"
+                  ariaLabel={`Remove ${s.alias} from this exercise`}
+                  question={`Remove ${s.alias}?`}
+                  confirmLabel="Yes, remove"
+                  onConfirm={() => removeStudent(classId, s.id)}
+                />
               </div>
             ))}
           </div>
