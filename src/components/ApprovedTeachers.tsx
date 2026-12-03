@@ -6,6 +6,8 @@ import {
   addAllowed,
   approveExisting,
   listAllowed,
+  makeAdmin,
+  removeAdmin,
   removeAllowed,
   resetLink,
   type AddResult,
@@ -18,6 +20,7 @@ const STATUS: Record<AddResult["status"], string> = {
   added: "approved",
   already: "was already approved",
   invalid: "not a valid email address",
+  outside: "not allowed: you can only approve addresses of your own university",
   failed: "could not be set up, try again",
 };
 
@@ -45,6 +48,9 @@ function openEmailWithLink(email: string, link: string) {
 export function ApprovedTeachers() {
   const [rows, setRows] = useState<AllowedTeacher[] | null>(null);
   const [admins, setAdmins] = useState<string[]>([]);
+  const [mainAdmins, setMainAdmins] = useState<string[]>([]);
+  const [isMain, setIsMain] = useState(true);
+  const [domain, setDomain] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [results, setResults] = useState<AddResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +62,9 @@ export function ApprovedTeachers() {
       const r = await listAllowed();
       setRows(r.rows);
       setAdmins(r.admins);
+      setMainAdmins(r.mainAdmins);
+      setIsMain(r.role === "main");
+      setDomain(r.domain);
     } catch (err) {
       setError(err instanceof TeacherAccessError ? err.message : "Could not load the list.");
     }
@@ -82,6 +91,12 @@ export function ApprovedTeachers() {
     <>
       {error && <p className="text-sm text-[#C1440E] m-0">{error}</p>}
       {note && <p className="text-sm text-tw-green m-0">{note}</p>}
+
+      {!isMain && domain && (
+        <p className="text-sm text-tw-navy m-0">
+          You are an administrator for <b>{domain}</b>: you see and manage the teachers with that email ending.
+        </p>
+      )}
 
       <div className={card}>
         <h2 className="font-display text-lg text-tw-navy m-0">Approve teachers</h2>
@@ -135,7 +150,12 @@ export function ApprovedTeachers() {
             <div>
               <div className="text-sm text-tw-navy">
                 {r.email}
-                {admins.includes(r.email) && <span className="text-xs text-tw-grey"> · administrator</span>}
+                {admins.includes(r.email) && (
+                  <span className="text-xs text-tw-grey">
+                    {" "}
+                    · {mainAdmins.includes(r.email) ? "main administrator" : "administrator for their university"}
+                  </span>
+                )}
               </div>
               <div className="text-xs text-tw-grey">
                 {r.signedIn ? `last signed in ${day(r.signedIn)}` : "has not signed in yet"}
@@ -156,7 +176,29 @@ export function ApprovedTeachers() {
               >
                 Send email with link
               </button>
-              {!admins.includes(r.email) && (
+              {isMain && !mainAdmins.includes(r.email) && (
+                <button
+                  type="button"
+                  className="text-sm text-tw-blue underline"
+                  disabled={busy}
+                  onClick={() => {
+                    const on = admins.includes(r.email);
+                    const msg = on
+                      ? `Stop ${r.email} being an administrator? They stay an approved teacher.`
+                      : `Make ${r.email} an administrator? They will see and manage all teachers with the email ending @${r.email.split("@")[1]}.`;
+                    if (window.confirm(msg)) {
+                      run(async () => {
+                        if (on) await removeAdmin(r.email);
+                        else await makeAdmin(r.email);
+                        setNote(on ? `${r.email} is no longer an administrator.` : `${r.email} is now an administrator for their university.`);
+                      });
+                    }
+                  }}
+                >
+                  {admins.includes(r.email) ? "Remove as administrator" : "Make administrator"}
+                </button>
+              )}
+              {!mainAdmins.includes(r.email) && (
                 <button
                   type="button"
                   className="text-sm text-tw-grey underline"
@@ -177,6 +219,7 @@ export function ApprovedTeachers() {
         ))}
       </div>
 
+      {isMain && (
       <div className={card}>
         <h2 className="font-display text-lg text-tw-navy m-0">Teachers who already have an account</h2>
         <p className="text-sm text-tw-grey m-0">
@@ -199,6 +242,7 @@ export function ApprovedTeachers() {
           </button>
         </div>
       </div>
+      )}
     </>
   );
 }

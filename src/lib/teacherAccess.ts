@@ -3,7 +3,7 @@
 import { auth } from "@/lib/firebase";
 
 export type AllowedTeacher = { email: string; addedAt: number; signedIn: number | null };
-export type AddResult = { email: string; status: "added" | "already" | "invalid" | "failed" };
+export type AddResult = { email: string; status: "added" | "already" | "invalid" | "failed" | "outside" };
 
 export class TeacherAccessError extends Error {
   status: number;
@@ -31,7 +31,16 @@ async function call<T>(action: string, extra: Record<string, unknown> = {}): Pro
   return body;
 }
 
-export const listAllowed = () => call<{ rows: AllowedTeacher[]; admins: string[] }>("list");
+export type AllowedList = {
+  rows: AllowedTeacher[];
+  admins: string[];
+  mainAdmins: string[];
+  role: "main" | "university";
+  domain: string | null;
+};
+export const listAllowed = () => call<AllowedList>("list");
+export const makeAdmin = (email: string) => call<{ admin: string }>("make-admin", { email });
+export const removeAdmin = (email: string) => call<{ notAdmin: string }>("remove-admin", { email });
 export const addAllowed = (emails: string[]) => call<{ results: AddResult[] }>("add", { emails });
 export const removeAllowed = (email: string) => call<{ removed: string }>("remove", { email });
 export const approveExisting = () => call<{ added: number }>("approve-existing");
