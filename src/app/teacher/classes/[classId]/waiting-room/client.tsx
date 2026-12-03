@@ -14,6 +14,16 @@ export default function WaitingRoomPage() {
   const [classData, setClassData] = useState<(ClassDoc & { id: string }) | null>(null);
   const [students, setStudents] = useState<(StudentDoc & { id: string })[]>([]);
   const [origin, setOrigin] = useState("");
+  // Which button was pressed, so it can show "Opening..." until the next page appears.
+  const [opening, setOpening] = useState<"random" | "manual" | null>(null);
+
+  function goToGroups(mode: "random" | "manual") {
+    if (opening) return;
+    setOpening(mode);
+    // If the next page has not appeared after 15 seconds, give the buttons back so it can be tried again.
+    window.setTimeout(() => setOpening(null), 15000);
+    router.push(`/teacher/classes/${classId}/assign-groups${mode === "random" ? "?mode=random" : ""}`);
+  }
 
   useEffect(() => {
     setOrigin(window.location.origin.replace(/^https?:\/\//, ""));
@@ -88,17 +98,19 @@ export default function WaitingRoomPage() {
             <div className="mt-auto flex items-center gap-4 pt-4 border-t border-tw-border">
               <button
                 className="tw-btn tw-btn-primary"
-                disabled={students.length === 0}
-                onClick={() => router.push(`/teacher/classes/${classId}/assign-groups?mode=random`)}
+                disabled={students.length === 0 || opening !== null}
+                onClick={() => goToGroups("random")}
               >
-                Form Groups Randomly
+                {opening === "random" && <span className="tw-spinner" aria-hidden="true" />}
+                {opening === "random" ? "Opening\u2026" : "Form Groups Randomly"}
               </button>
               <button
-                className="text-sm text-tw-blue"
-                disabled={students.length === 0}
-                onClick={() => router.push(`/teacher/classes/${classId}/assign-groups`)}
+                className="tw-btn tw-btn-secondary"
+                disabled={students.length === 0 || opening !== null}
+                onClick={() => goToGroups("manual")}
               >
-                I&rsquo;ll assign them myself
+                {opening === "manual" && <span className="tw-spinner" aria-hidden="true" />}
+                {opening === "manual" ? "Opening\u2026" : "I\u2019ll assign them myself"}
               </button>
             </div>
           </div>
