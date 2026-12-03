@@ -273,14 +273,25 @@ function restoreSelection(saved: { anchor: SelPoint; focus: SelPoint } | null) {
   if (!saved) return;
   const sel = window.getSelection();
   if (!sel) return;
-  const place = (p: SelPoint) => {
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
+  const place = (p: SelPoint, node: Node | null, offset: number) => {
     if (!p.el.isConnected) return null;
     const now = p.el.textContent ?? "";
-    if (now === p.text) return null; // untouched: the browser kept the caret there itself
+    if (now === p.text) {
+      // Same words, but the paragraph may have been redrawn (for example because the colour of a piece changed).
+      // Then the browser has dropped the caret to the start of the paragraph: put it back where it was.
+      if (node && p.el.contains(node)) {
+        const r = document.createRange();
+        r.selectNodeContents(p.el);
+        r.setEnd(node, offset);
+        if (r.toString().length === p.off) return null; // still exactly where it was
+      }
+      return pointIn(p.el, p.off);
+    }
     return pointIn(p.el, mapOffset(p.text, now, p.off));
   };
-  const a = place(saved.anchor);
-  const f = place(saved.focus);
+  const a = place(saved.anchor, anchorNode, anchorOffset);
+  const f = place(saved.focus, focusNode, focusOffset);
   if (!a && !f) return;
   const anchorPt = a ?? (saved.anchor.el.isConnected ? pointIn(saved.anchor.el, saved.anchor.off) : null);
   const focusPt = f ?? (saved.focus.el.isConnected ? pointIn(saved.focus.el, saved.focus.off) : null);
