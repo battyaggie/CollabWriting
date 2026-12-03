@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { adminEmails, adminServices } from "@/lib/serverFirebase";
+import { canManage, roleOf, whyNotPromotable } from "@/lib/adminScope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,12 +44,19 @@ export async function POST(req: Request) {
     return reply(401, "unauthenticated", "Please sign in again.");
   }
   const callerEmail = (caller.email ?? "").toLowerCase();
-  const callerIsAdmin = caller.firebase?.sign_in_provider === "password" && admins.includes(callerEmail);
-  // Any signed-in teacher may ask whether they are an administrator (the class list shows the admin link if so).
-  if (body.action === "whoami") return NextResponse.json({ admin: callerIsAdmin });
-  if (!callerIsAdmin) return reply(403, "denied", "This is for administrators only.");
-
   const list = db.collection("teacherAllowlist");
+  // Main administrators: ADMIN_EMAIL. University administrators: promoted by a main administrator, stored in
+  // "teacherAdmins" (document id = address); they manage only teachers with their own email domain (see adminScope.ts).
+  const adminList = db.collection("teacherAdmins");
+  const universityAdmins = (await adminList.get()).docs.map((d) => d.id);
+  const signedInWithPassword = caller.firebase?.sign_in_provider === "password";
+  const role = signedInWithPassword ? roleOf(callerEmail, admins, universityAdmins) : "none";
+  const callerIsAdmin = role !== "none";
+  // Any signed-in teacher may ask whether they are an administrator (the class list shows the admin link if so).
+  if (body.action === "whoami") return NextResponse.json({ admin: callerIsAdmin, main: role === "main" });
+  if (!callerIsAdmin) return reply(403, "denied", "This is for administrators only.");
+  const mayManage = (target: string) => canManage(callerEmail, role, target);
+  const outside = () => reply(403, "outside", "You can only manage teachers with your own university's email address.");
 
   // Makes sure there is an enabled account for the address (created with a random password if it is new).
   async function ensureAccount(email: string): Promise<void> {
@@ -64,7 +72,7 @@ export async function POST(req: Request) {
   switch (body.action) {
     case "list": {
       const snap = await list.get();
-      const rows = snap.docs.map((d) => ({ email: d.id, addedAt: Number(d.data().addedAt) || 0, signedIn: null as number | null }));
+      const rows = snap.docs.filter((d) => mayManage(d.id)).map((d) => ({ email: d.id, addedAt: Number(d.data().addedAt) || 0, signedIn: null as number | null }));
       for (let i = 0; i < rows.length; i += 100) {
         const chunk = rows.slice(i, i + 100);
         const found = await auth.getUsers(chunk.map((r) => ({ email: r.email })));
@@ -75,17 +83,28 @@ export async function POST(req: Request) {
         }
       }
       rows.sort((a, b) => a.email.localeCompare(b.email));
-      return NextResponse.json({ rows, admins });
+      const shownAdmins = Array.from(new Set([...admins, ...universityAdmins])).filter((a) => mayManage(a));
+      return NextResponse.json({
+        rows,
+        admins: shownAdmins,
+        mainAdmins: admins.filter((a) => mayManage(a)),
+        role,
+        domain: role === "university" ? callerEmail.slice(callerEmail.lastIndexOf("@")) : null,
+      });
     }
 
     case "add": {
       const wanted = Array.isArray(body.emails) ? (body.emails as unknown[]).map((e) => text(e).trim().toLowerCase()).filter(Boolean) : [];
       if (wanted.length === 0) return reply(400, "invalid", "Enter at least one email address.");
       if (wanted.length > MAX_ADD) return reply(400, "invalid", `At most ${MAX_ADD} addresses at a time.`);
-      const results: { email: string; status: "added" | "already" | "invalid" | "failed" }[] = [];
+      const results: { email: string; status: "added" | "already" | "invalid" | "failed" | "outside" }[] = [];
       for (const email of Array.from(new Set(wanted))) {
         if (!EMAIL.test(email) || email.length > 200) {
           results.push({ email, status: "invalid" });
+          continue;
+        }
+        if (!mayManage(email)) {
+          results.push({ email, status: "outside" });
           continue;
         }
         try {
@@ -106,6 +125,7 @@ export async function POST(req: Request) {
       // of their own, which helps when a teacher's mail system blocks Firebase's own emails.
       const email = text(body.email).trim().toLowerCase();
       if (!EMAIL.test(email)) return reply(400, "invalid", "Unknown address.");
+      if (!mayManage(email)) return outside();
       if (!(await list.doc(email).get()).exists) return reply(404, "not-approved", "This address is not on the approved list.");
       try {
         await ensureAccount(email);
@@ -118,7 +138,12 @@ export async function POST(req: Request) {
     case "remove": {
       const email = text(body.email).trim().toLowerCase();
       if (!EMAIL.test(email)) return reply(400, "invalid", "Unknown address.");
+      if (!mayManage(email)) return outside();
       if (admins.includes(email)) return reply(400, "invalid", "An administrator cannot be removed here.");
+      if (universityAdmins.includes(email)) {
+        if (role !== "main") return reply(403, "denied", "Only a main administrator can remove an administrator.");
+        await adminList.doc(email).delete();
+      }
       await list.doc(email).delete();
       try {
         const u = await auth.getUserByEmail(email);
@@ -130,7 +155,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ removed: email });
     }
 
+    case "make-admin": {
+      // Main administrators only: the teacher becomes the administrator of their own university's teachers.
+      if (role !== "main") return reply(403, "denied", "Only a main administrator can make someone an administrator.");
+      const email = text(body.email).trim().toLowerCase();
+      if (!EMAIL.test(email)) return reply(400, "invalid", "Unknown address.");
+      const why = whyNotPromotable(email, admins);
+      if (why) return reply(400, "invalid", why);
+      if (!(await list.doc(email).get()).exists) return reply(404, "not-approved", "Approve this address as a teacher first.");
+      await adminList.doc(email).set({ addedAt: Date.now(), addedBy: callerEmail });
+      return NextResponse.json({ admin: email });
+    }
+
+    case "remove-admin": {
+      if (role !== "main") return reply(403, "denied", "Only a main administrator can remove an administrator.");
+      const email = text(body.email).trim().toLowerCase();
+      if (!EMAIL.test(email)) return reply(400, "invalid", "Unknown address.");
+      await adminList.doc(email).delete();
+      return NextResponse.json({ notAdmin: email });
+    }
+
     case "approve-existing": {
+      if (role !== "main") return reply(403, "denied", "Only a main administrator can do this.");
       // One-off: everybody who already has an email + password account stays approved.
       let added = 0;
       let token: string | undefined;
