@@ -95,6 +95,11 @@ export default function WaitingRoomPage() {
             <p className="text-sm text-tw-grey italic m-0">
               Waiting for more students to join&hellip; you don&rsquo;t have to wait for everyone.
             </p>
+            {students.length === 0 && (
+              <p className="text-sm text-tw-navy bg-tw-bg rounded-md px-3 py-2 m-0">
+                The group buttons switch on as soon as the first student has joined.
+              </p>
+            )}
             <div className="mt-auto flex items-center gap-4 pt-4 border-t border-tw-border">
               <button
                 className="tw-btn tw-btn-primary"
