@@ -39,6 +39,8 @@ export default function AssignGroupsPage() {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [initializing, setInitializing] = useState(true);
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const [setupTry, setSetupTry] = useState(0);
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, "classes", classId), (snap) => {
@@ -65,6 +67,7 @@ export default function AssignGroupsPage() {
   useEffect(() => {
     if (!classData || students.length === 0) return;
     (async () => {
+      try {
       const existing = await getDocs(collection(db, "classes", classId, "groups"));
       if (!existing.empty) {
         setInitializing(false);
@@ -92,9 +95,13 @@ export default function AssignGroupsPage() {
       batch.update(doc(db, "classes", classId), { status: "grouped" });
       await batch.commit();
       setInitializing(false);
+      } catch (err) {
+        console.error("Setting up groups failed", err);
+        setSetupError(err instanceof Error ? err.message : String(err));
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classData, students.length]);
+  }, [classData, students.length, setupTry]);
 
   const byGroup = useMemo(() => {
     const map = new Map<string, StudentRow[]>();
@@ -127,10 +134,38 @@ export default function AssignGroupsPage() {
     router.push(`/teacher/classes/${classId}/dashboard`);
   }
 
+  if (setupError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-tw-bg">
+        <div className="max-w-md flex flex-col items-center gap-4 text-center px-6">
+          <p className="text-tw-navy m-0">The groups could not be set up.</p>
+          <p className="text-sm text-tw-grey m-0">{setupError}</p>
+          <div className="flex gap-3">
+            <button
+              className="tw-btn tw-btn-primary"
+              onClick={() => {
+                setSetupError(null);
+                setSetupTry((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
+            <a href={`/teacher/classes/${classId}/waiting-room`} className="tw-btn tw-btn-secondary">
+              Back to Waiting Room
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!classData || initializing) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-tw-bg">
-        <p className="text-tw-grey">Setting up groups&hellip;</p>
+        <p className="text-tw-grey">
+          <span className="tw-spinner" aria-hidden="true" />
+          Setting up groups&hellip;
+        </p>
       </div>
     );
   }
