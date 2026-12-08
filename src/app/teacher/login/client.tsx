@@ -1,5 +1,6 @@
 "use client";
 
+import { ManualLinks } from "@/components/ManualLinks";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
@@ -182,6 +183,7 @@ export default function TeacherLoginPage() {
             </>
           )
         )}
+        <ManualLinks who="teacher" />
       </div>
     </div>
   );
