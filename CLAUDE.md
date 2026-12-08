@@ -3,6 +3,7 @@
 ## Standing rules (set by Mark, 22 Nov 2026)
 
 - **Merge automatically.** Mark wants every pull request I open for him in this repo merged right away (squash), without asking again.
+- **Keep the help guides current.** The guides students and lecturers read are the pages `/help/students` and `/help/lecturers`; their text is `src/content/studentGuide.ts` and `src/content/lecturerGuide.ts` (HTML in a template string; these files are the source of truth, the old PDF scripts are history). Whenever a change alters something a student or lecturer sees or does (a button, a screen, a rule, who may do what), update the matching guide in the SAME pull request, without being asked, and say so in the summary. Only describe features that exist on `main`. Also keep the Technikum to-do in the project docs (`technikum-package-todo.md`) in mind: changes made only on the Vercel version belong on that list.
 - **The Mac copy is not maintained.** Mark works on this project only through Claude, so GitHub is the source of truth and the Mac clone is just an old snapshot; do not sync it after merges. Mark plans a weekly backup copy to the Mac (emergencies only), set up as a scheduled task.
 
 ## Known issues / to fix later
