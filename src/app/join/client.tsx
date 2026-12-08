@@ -9,6 +9,7 @@ import { fetchOpenExercises, hasSessionFor, type ExerciseRow } from "@/lib/openE
 import { IdentityError, PIN_MAX, claimIdentity, pinProblem } from "@/lib/identity";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { JoinQrCode } from "@/components/JoinQrCode";
+import { ManualLinks } from "@/components/ManualLinks";
 import type { ClassDoc, CourseDoc, StudentSession } from "@/lib/types";
 
 export default function JoinPage() {
@@ -243,6 +244,7 @@ export default function JoinPage() {
         )}
         <JoinQrCode />
         <PrivacyNotice />
+        <ManualLinks who="student" />
       </div>
       <a
         href="/teacher/login"
