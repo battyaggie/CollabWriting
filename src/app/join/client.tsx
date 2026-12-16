@@ -37,7 +37,8 @@ export default function JoinPage() {
       if (params.get("resume") === "1" && fromUrl) {
         const wanted = normalizeCode(fromUrl);
         const target = last?.code === wanted && last.classId ? last.classId : wanted;
-        if (hasSessionFor(target)) {
+        // Only within the same browser tab (sessionStorage): a shared computer or last week's join never resumes.
+        if (hasSessionFor(target) && sessionStorage.getItem(`tw-resume-${target}`) === "1") {
           router.replace(`/s/${target}`);
           return;
         }
@@ -161,6 +162,11 @@ export default function JoinPage() {
       const session: StudentSession = { classId, studentId: user.uid, alias };
       localStorage.setItem(`tw-session-${classId}`, JSON.stringify(session));
       localStorage.setItem("tw-last-join", JSON.stringify({ code: typedCode, alias, classId }));
+      try {
+        sessionStorage.setItem(`tw-resume-${classId}`, "1");
+      } catch {
+        /* no session storage: the PIN is simply asked again */
+      }
       router.push(`/s/${classId}`);
     } catch (err) {
       console.error(err);
