@@ -27,15 +27,28 @@ export default function JoinPage() {
   // Remember the class code and nickname from last time (and accept ?code=BMR in the address).
   useEffect(() => {
     try {
-      const last = JSON.parse(localStorage.getItem("tw-last-join") ?? "null") as { code?: string; alias?: string } | null;
-      const fromUrl = new URLSearchParams(window.location.search).get("code");
+      const last = JSON.parse(localStorage.getItem("tw-last-join") ?? "null") as
+        | { code?: string; alias?: string; classId?: string }
+        | null;
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("code");
+      // Opt-in for Process Lab (?resume=1): if this browser already joined with this code, go straight back
+      // to the writing page instead of asking for the PIN again. Without ?resume=1 nothing changes.
+      if (params.get("resume") === "1" && fromUrl) {
+        const wanted = normalizeCode(fromUrl);
+        const target = last?.code === wanted && last.classId ? last.classId : wanted;
+        if (hasSessionFor(target)) {
+          router.replace(`/s/${target}`);
+          return;
+        }
+      }
       if (fromUrl) setCode(fromUrl);
       else if (last?.code) setCode(last.code);
       if (last?.alias) setName(last.alias);
     } catch {
       /* nothing remembered: fine */
     }
-  }, []);
+  }, [router]);
 
   /** `chosenId` is set when the student picked one exercise from the list of open ones. */
   async function handleJoin(e: React.FormEvent | null, chosenId?: string) {
@@ -147,7 +160,7 @@ export default function JoinPage() {
 
       const session: StudentSession = { classId, studentId: user.uid, alias };
       localStorage.setItem(`tw-session-${classId}`, JSON.stringify(session));
-      localStorage.setItem("tw-last-join", JSON.stringify({ code: typedCode, alias }));
+      localStorage.setItem("tw-last-join", JSON.stringify({ code: typedCode, alias, classId }));
       router.push(`/s/${classId}`);
     } catch (err) {
       console.error(err);
