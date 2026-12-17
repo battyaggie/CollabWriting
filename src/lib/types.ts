@@ -14,6 +14,11 @@ export interface CourseDoc {
   /** the exercise students join when they enter the class code */
   activeExerciseId: string | null;
   createdAt: number;
+  /**
+   * The class list: first names the teacher pasted in (one per class member, no other personal data).
+   * Students pick their name from it when joining, and the teacher plans groups with it before class.
+   */
+  roster?: string[];
 }
 
 export interface ClassDoc {
@@ -46,6 +51,11 @@ export interface GroupDoc {
   reviewsGroupId?: string | null;
   /** A copy of this group's text taken when another group was first linked to review it. */
   original?: OriginalText;
+  /**
+   * Names from the class list that the teacher put in this group before class (see src/lib/classList.ts).
+   * A student who joins with one of these names goes straight into this group.
+   */
+  plannedNames?: string[];
 }
 
 export interface OriginalText {

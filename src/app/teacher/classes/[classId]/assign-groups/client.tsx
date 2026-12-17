@@ -17,6 +17,7 @@ import { db } from "@/lib/firebase";
 import { colorFor } from "@/lib/colors";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { deleteGroup, removeStudent } from "@/lib/manageRoster";
+import { nameKey } from "@/lib/classList";
 import type { ClassDoc, GroupDoc, StudentDoc } from "@/lib/types";
 
 type StudentRow = StudentDoc & { id: string };
@@ -64,6 +65,11 @@ export default function AssignGroupsPage() {
   }, [classId]);
 
   // one-time setup: create groups if none exist yet
+  useEffect(() => {
+    // Groups planned in advance from the class list: there is nothing to set up, even if nobody has joined yet.
+    if (groups.length > 0) setInitializing(false);
+  }, [groups.length]);
+
   useEffect(() => {
     if (!classData || students.length === 0) return;
     (async () => {
@@ -179,6 +185,12 @@ export default function AssignGroupsPage() {
         <h1 className="font-display text-2xl text-tw-navy m-0">
           Review Groups &mdash; {classData.className}
         </h1>
+        {groups.some((g) => (g.plannedNames ?? []).length > 0) && (
+          <p className="text-sm text-tw-grey m-0">
+            These groups were planned from the class list: students who pick their name land in their group.{" "}
+            <a href={`/teacher/classes/${classId}/plan-groups`}>Change the plan</a>
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-5">
           {groups.map((g) => (
@@ -187,6 +199,13 @@ export default function AssignGroupsPage() {
               {(byGroup.get(g.id) ?? []).length === 0 && (
                 <p className="text-sm text-tw-grey italic m-0">No students yet</p>
               )}
+              {(() => {
+                const here = new Set((byGroup.get(g.id) ?? []).map((s) => nameKey(s.alias)));
+                const missing = (g.plannedNames ?? []).filter((n) => !here.has(nameKey(n)));
+                return missing.length > 0 ? (
+                  <p className="text-sm text-tw-grey m-0">Not here yet: {missing.join(", ")}</p>
+                ) : null;
+              })()}
               {(byGroup.get(g.id) ?? []).map((s) => (
                 <div key={s.id} className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-sm text-tw-navy">

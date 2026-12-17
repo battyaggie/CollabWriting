@@ -43,6 +43,9 @@ export const lecturerGuide = `
 <li>Press <b>Create Class</b>. You arrive on the class page, which shows the address students use and the class code in large letters.</li>
 <li>The class code stays the same every week. Students always enter the same code; it takes them to your open exercise(s).</li>
 </ol>
+<h3>Class list (optional)</h3>
+<p>On the class page, the panel <b>Class list</b> lets you plan groups before class. Press <b>Add a class list</b>, type or paste <b>first names only</b>, one per line, and press <b>Save class list</b>. You can paste a column from Excel or Moodle: if you paste several columns, only the first one is kept, and a header such as “First name” is skipped. When two students share a first name, add an initial (“Anna M.”, “Anna K.”); the app will not save a list with the same name twice. Anyone with the class code can see the list.</p>
+<p>With a class list, students no longer type a nickname: after entering the class code they <b>choose their name</b> from the list and set their PIN, and from then on nobody else can use that name. A student whose name is missing can press <b>My name isn’t on the list</b> and type a nickname as before. If you change a name on the list later, that student has to set a new PIN with the new name.</p>
 <p class="small"><b>Single sessions.</b> The older single-session screen (a class with exactly one task) still works, and such sessions are listed under “Single sessions (no class)”.</p>
 <h2>3. Open a writing exercise</h2>
 <ol>
@@ -55,8 +58,9 @@ export const lecturerGuide = `
 <p>The <b>waiting room</b> shows the address, the class code and the names of students as they join, with a counter. You do not have to wait for everyone. <b>Tip:</b> the join page shows a <b>QR code</b> for its own address; open the join page on the projector and students on phones can scan it instead of typing.</p>
 <ol>
 <li>Press <b>Form Groups Randomly</b>, or <b>I’ll assign them myself</b>. The two buttons switch on when the first student has joined, and show “Opening…” until the next page appears.</li>
+<li><b>Planning the groups in advance.</b> If the class has a class list, press <b>Plan groups from class list</b> (you can do this before anyone has joined, for example the day before). Choose the number of groups, then press <b>Fill groups randomly</b>, copy the groups of an earlier exercise with <b>Same groups as in … → Copy</b>, or choose a group for each name. Press <b>Save groups</b>. Students who pick their name when joining go <b>straight into their group</b> and see their group mates on the waiting screen; students left out of the plan, or who typed a nickname, wait in <i>Unassigned</i> until you place them. On <b>Review Groups</b> each group shows who is <b>not here yet</b>; <b>Change the plan</b> takes you back to the plan.</li>
 <li>On <b>Review Groups</b> you see every group with its members. Use the drop-down next to a student to move them to another group or to <i>Unassigned</i>. The number of groups is the number of students divided by the group size. If the groups could not be set up, a message with a retry button appears.</li>
-<li>Press <b>Start Session</b>. All students’ waiting screens turn into the writing page at once. No group is projected yet and students see no Hot Seat tab: the Hot Seat starts only when you start it (see 7).</li>
+<li>Press <b>Start Session</b> (with planned groups you can press it even before anyone has joined: students then go straight to the writing page). All students’ waiting screens turn into the writing page at once. No group is projected yet and students see no Hot Seat tab: the Hot Seat starts only when you start it (see 7).</li>
 </ol>
 <h2>5. The dashboard: running the session</h2>
 <p>The dashboard is your control centre. A green line reminds you that <b>writing and feedback are saved automatically</b>. Top right: <b>Feedback</b> (review and export) and <b>Print / Save as PDF</b>.</p>
