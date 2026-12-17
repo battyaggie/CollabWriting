@@ -39,7 +39,7 @@ export const lecturerGuide = `
 <h2>2. Create a class (once per group of students)</h2>
 <ol>
 <li>On My Classes press <b>+ New Class</b>.</li>
-<li>Choose the <b>semester</b>, type a short <b>class name</b> (for example <code>BMR</code>) and the usual <b>group size</b> (2 to 8). The class name becomes the <b>class code</b>.</li>
+<li>Choose the <b>semester</b>, type a short <b>class name</b> (for example <code>BMR</code>) and the usual <b>group size</b> (1 to 8; choose 1 when each student writes alone, for example the Note-taker in the Process Lab VR). The class name becomes the <b>class code</b>.</li>
 <li>Press <b>Create Class</b>. You arrive on the class page, which shows the address students use and the class code in large letters.</li>
 <li>The class code stays the same every week. Students always enter the same code; it takes them to your open exercise(s).</li>
 </ol>

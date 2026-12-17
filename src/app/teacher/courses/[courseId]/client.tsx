@@ -204,7 +204,7 @@ export default function CoursePage() {
               <input
                 id="groupSize"
                 type="number"
-                min={2}
+                min={1}
                 max={8}
                 value={groupSize}
                 onChange={(e) => setGroupSize(Number(e.target.value))}
