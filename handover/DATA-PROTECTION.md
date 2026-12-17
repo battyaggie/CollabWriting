@@ -17,6 +17,7 @@ advertising or tracking cookies.
 | Data | About whom | Notes |
 |---|---|---|
 | Nickname (alias) and a colour | Students | Students are asked to use a **nickname instead of their real name** and not to write personal details; the notice is shown before joining. How a nickname is matched to a person for grading is arranged by the lecturer in class and is **not** recorded in the application |
+| Class list: first names only (optional, entered by the lecturer) | Students | Lets students pick their name when joining and the lecturer plan groups before class. Lecturers are told to enter **first names only** (an initial when two share a name). Stored with the class (readable by anyone with the class code, like the rest of the class) and deleted with it |
 | A random identifier | Students | Created in the browser on first visit; links a student to their entries within a class |
 | Nickname + PIN (PIN as a salted scrypt hash only, never the PIN itself), per class | Students | Lets a student get the same identity back on another device. Kept in its own database table that no screen can read; five wrong PINs in a row lock the nickname for 10 minutes. Deleted together with the class |
 | Texts written, with who wrote which part | Students | The shared group text; authorship by identifier/colour |

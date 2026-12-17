@@ -8,6 +8,7 @@ import { auth, db } from "@/lib/firebase";
 import { makeClassCode } from "@/lib/classCode";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { DeletePanel } from "@/components/DeletePanel";
+import { ClassListPanel } from "@/components/ClassListPanel";
 import { CoTeachersPanel } from "@/components/CoTeachersPanel";
 import { isLocalBackend } from "@/lib/backend";
 import { deleteCourse, deleteExerciseOfCourse } from "@/lib/deleteClass";
@@ -177,6 +178,8 @@ export default function CoursePage() {
           </div>
           <span className="font-mono text-4xl text-tw-blue font-bold tracking-wide">{course.courseCode}</span>
         </div>
+
+        <ClassListPanel courseCode={course.courseCode} roster={course.roster ?? []} canEdit={isOwner} />
 
         <form onSubmit={createExercise} className="bg-white border border-tw-grey-light rounded-xl p-6 flex flex-col gap-4">
           <h2 className="font-display text-lg text-tw-navy m-0">New writing exercise</h2>

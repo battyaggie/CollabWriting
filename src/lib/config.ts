@@ -24,6 +24,12 @@ export const privacyNotice = {
       "Please use a nickname instead of your real name, and don't write personal details " +
       "such as your address, phone number or email in your text. " +
       "Your teacher will tell you how your nickname is matched to you for grading.",
+  /** Used instead of `body` in a class with a class list (first names), unless the body was reworded for the deployment. */
+  classListBody:
+    process.env.NEXT_PUBLIC_PRIVACY_NOTICE_BODY ||
+    hostedBy +
+      "Your teacher has made a class list with first names only: choose yours. " +
+      "Don't write personal details such as your address, phone number or email in your text.",
 };
 
 /**

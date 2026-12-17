@@ -6,7 +6,7 @@ import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore"
 import { db } from "@/lib/firebase";
 import { RosterChips } from "@/components/RosterChips";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
-import type { ClassDoc, StudentDoc } from "@/lib/types";
+import type { ClassDoc, CourseDoc, StudentDoc } from "@/lib/types";
 
 export default function WaitingRoomPage() {
   const { classId } = useParams<{ classId: string }>();
@@ -14,6 +14,8 @@ export default function WaitingRoomPage() {
   const [classData, setClassData] = useState<(ClassDoc & { id: string }) | null>(null);
   const [students, setStudents] = useState<(StudentDoc & { id: string })[]>([]);
   const [origin, setOrigin] = useState("");
+  /** Names on the class list of this exercise's class (empty: no list). */
+  const [roster, setRoster] = useState<string[]>([]);
   // Which button was pressed, so it can show "Opening..." until the next page appears.
   const [opening, setOpening] = useState<"random" | "manual" | null>(null);
 
@@ -35,6 +37,15 @@ export default function WaitingRoomPage() {
     });
     return () => unsub();
   }, [classId]);
+
+  const courseId = classData?.courseId ?? null;
+  useEffect(() => {
+    if (!courseId) return;
+    const unsub = onSnapshot(doc(db, "courses", courseId), (snap) => {
+      setRoster(snap.exists() ? (snap.data() as CourseDoc).roster ?? [] : []);
+    });
+    return () => unsub();
+  }, [courseId]);
 
   useEffect(() => {
     const q = query(collection(db, "classes", classId, "students"), orderBy("joinedAt", "asc"));
@@ -80,7 +91,7 @@ export default function WaitingRoomPage() {
               <span className="font-mono text-3xl text-tw-blue font-bold tracking-wide">{classData.courseId ?? classData.classCode}</span>
             </div>
             <div className="w-full">
-              <PrivacyNotice />
+              <PrivacyNotice classList={roster.length > 0} />
             </div>
           </div>
 
@@ -98,6 +109,7 @@ export default function WaitingRoomPage() {
             {students.length === 0 && (
               <p className="text-sm text-tw-navy bg-tw-bg rounded-md px-3 py-2 m-0">
                 The group buttons switch on as soon as the first student has joined.
+                {roster.length > 0 && " You can plan the groups from your class list straight away."}
               </p>
             )}
             <div className="mt-auto flex items-center gap-4 pt-4 border-t border-tw-border">
@@ -117,6 +129,17 @@ export default function WaitingRoomPage() {
                 {opening === "manual" && <span className="tw-spinner" aria-hidden="true" />}
                 {opening === "manual" ? "Opening\u2026" : "I\u2019ll assign them myself"}
               </button>
+              {roster.length > 0 ? (
+                <a href={`/teacher/classes/${classId}/plan-groups`} className="tw-btn tw-btn-secondary no-underline">
+                  Plan groups from class list
+                </a>
+              ) : (
+                courseId && (
+                  <a href={`/teacher/courses/${courseId}`} className="text-sm text-tw-grey underline">
+                    Add a class list to plan groups in advance
+                  </a>
+                )
+              )}
             </div>
           </div>
         </div>
