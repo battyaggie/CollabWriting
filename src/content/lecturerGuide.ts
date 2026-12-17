@@ -43,6 +43,14 @@ export const lecturerGuide = `
 <li>Press <b>Create Class</b>. You arrive on the class page, which shows the address students use and the class code in large letters.</li>
 <li>The class code stays the same every week. Students always enter the same code; it takes them to your open exercise(s).</li>
 </ol>
+<h3>Co-teachers and substitutes</h3>
+<p>If another lecturer is going to take your class (for example while you are ill), add them as a <b>co-teacher</b> on the class page, under <b>Co-teachers</b>: type their email address and press <b>Add co-teacher</b>. They need a teacher account on the app first (an administrator approves it on <b>Teacher accounts</b>).</p>
+<ul>
+<li>The class then appears in their <b>My Classes</b> list, marked “Co-teacher”. They can open new exercises, run the waiting room, groups, dashboard, projector and Hot Seat, give feedback (in red, as “Teacher”), reset PINs, close and reopen exercises.</li>
+<li>Everything stays in <b>your</b> class: you see all exercises, texts and feedback for grading, including exercises they opened.</li>
+<li>Only you can delete exercises or the class, and add or remove co-teachers. Press <b>Remove</b> next to their address when you are back.</li>
+<li>Co-teachers work for whole classes, not for single sessions, and only on the online (Vercel) version of the app for now.</li>
+</ul>
 <p class="small"><b>Single sessions.</b> The older single-session screen (a class with exactly one task) still works, and such sessions are listed under “Single sessions (no class)”.</p>
 <h2>3. Open a writing exercise</h2>
 <ol>
@@ -104,7 +112,7 @@ export const lecturerGuide = `
 <h2>10. Closing, reopening and deleting</h2>
 <ul>
 <li><b>Close this exercise</b> (dashboard, or <b>Close</b> in the exercise list): students can still read, print and download, but nothing can be changed, including comments. Use it after the class or the deadline. <b>Reopen</b> undoes it.</li>
-<li><b>Delete</b> (My Classes, class page): permanently deletes an exercise or a whole class with all texts, comments, feedback, nicknames and PINs. You must type the class code to confirm. <b>It cannot be undone.</b> Export the CSV and save the PDFs first.</li>
+<li><b>Delete</b> (My Classes, class page; only the teacher who created the class): permanently deletes an exercise or a whole class with all texts, comments, feedback, nicknames and PINs. You must type the class code to confirm. <b>It cannot be undone.</b> Export the CSV and save the PDFs first.</li>
 </ul>
 <h2>Suggested lesson flow (45–90 minutes)</h2>
 <div class="tablewrap"><table>
