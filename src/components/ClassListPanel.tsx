@@ -8,13 +8,15 @@ import { MAX_CLASS_LIST, MAX_NAME_LENGTH, parseClassList } from "@/lib/classList
 interface Props {
   courseCode: string;
   roster: string[];
+  /** Only the owner of the class may change the list (a co-teacher sees it). */
+  canEdit?: boolean;
 }
 
 /**
  * Class page: the teacher pastes the class list (first names only). Students then pick their name when they
  * join, and the teacher can plan groups for an exercise before class.
  */
-export function ClassListPanel({ courseCode, roster }: Props) {
+export function ClassListPanel({ courseCode, roster, canEdit = true }: Props) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(roster.join("\n"));
   const [busy, setBusy] = useState(false);
@@ -71,9 +73,13 @@ export function ClassListPanel({ courseCode, roster }: Props) {
       {!editing ? (
         <>
           {roster.length > 0 && <p className="text-sm text-tw-navy m-0">{roster.join(", ")}</p>}
-          <button type="button" className="tw-btn tw-btn-secondary self-start" onClick={() => setEditing(true)}>
-            {roster.length === 0 ? "Add a class list" : "Edit the class list"}
-          </button>
+          {canEdit ? (
+            <button type="button" className="tw-btn tw-btn-secondary self-start" onClick={() => setEditing(true)}>
+              {roster.length === 0 ? "Add a class list" : "Edit the class list"}
+            </button>
+          ) : (
+            <p className="text-xs text-tw-grey m-0">Only the teacher who owns this class can change the list.</p>
+          )}
         </>
       ) : (
         <>

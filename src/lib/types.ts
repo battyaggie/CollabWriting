@@ -19,13 +19,20 @@ export interface CourseDoc {
    * Students pick their name from it when joining, and the teacher plans groups with it before class.
    */
   roster?: string[];
+  /** Other teachers who may run this class (e.g. a substitute). Changed only by /api/co-teachers. */
+  coTeacherIds?: string[];
+  /** Their addresses, in the same order, for showing on the class page. */
+  coTeacherEmails?: string[];
 }
 
 export interface ClassDoc {
   classCode: string; // also the Firestore document id
   /** The class (CourseDoc) this exercise belongs to; missing on single sessions made before classes existed. */
   courseId?: string | null;
+  /** The owner. Exercises a co-teacher creates still belong to the class's owner. */
   teacherId: string;
+  /** Copied from the class (CourseDoc.coTeacherIds), because the security rules check the exercise. */
+  coTeacherIds?: string[];
   semester: string; // e.g. "WS 2026/27"
   className: string; // e.g. "3AHITM"
   taskName: string; // e.g. "Writing an Email"

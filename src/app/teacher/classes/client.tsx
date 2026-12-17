@@ -19,6 +19,56 @@ const STATUS_LABEL: Record<ClassDoc["status"], { label: string; color: string }>
   completed: { label: "Closed", color: "#AAADAF" },
 };
 
+/**
+ * Listens to the documents of a collection that the teacher owns (teacherId) or co-teaches (coTeacherIds), newest
+ * first. Deliberately no orderBy in the queries: combining it with where() would need a Firestore composite index,
+ * and without that index the listener fails silently and the list just stays empty. Sorted here instead.
+ */
+function listenMerged<T extends { createdAt: number }>(
+  name: "classes" | "courses",
+  uid: string,
+  onRows: (rows: (T & { id: string })[]) => void
+): () => void {
+  const owned = new Map<string, T & { id: string }>();
+  const shared = new Map<string, T & { id: string }>();
+  let ownedReady = false;
+  let sharedReady = false;
+  const emit = () => {
+    if (!ownedReady) return;
+    const all = new Map([...shared, ...owned]);
+    onRows([...all.values()].sort((a, b) => b.createdAt - a.createdAt));
+  };
+  const onError = (err: unknown) => {
+    console.error(`Failed to load ${name}`, err);
+    ownedReady = true;
+    emit();
+  };
+  const u1 = onSnapshot(
+    query(collection(db, name), where("teacherId", "==", uid)),
+    (snap) => {
+      owned.clear();
+      snap.docs.forEach((d) => owned.set(d.id, { id: d.id, ...(d.data() as T) }));
+      ownedReady = true;
+      emit();
+    },
+    onError
+  );
+  const u2 = onSnapshot(
+    query(collection(db, name), where("coTeacherIds", "array-contains", uid)),
+    (snap) => {
+      shared.clear();
+      snap.docs.forEach((d) => shared.set(d.id, { id: d.id, ...(d.data() as T) }));
+      sharedReady = true;
+      if (sharedReady) emit();
+    },
+    (err) => console.error(`Failed to load shared ${name}`, err)
+  );
+  return () => {
+    u1();
+    u2();
+  };
+}
+
 export default function MyClassesPage() {
   const router = useRouter();
   const [uid, setUid] = useState<string | null>(null);
@@ -58,36 +108,16 @@ export default function MyClassesPage() {
     // to the user) and `classes` just stays empty forever -- which looked
     // exactly like "you have no classes" even though they existed. Sorting
     // client-side avoids needing that index at all.
-    const q = query(collection(db, "classes"), where("teacherId", "==", uid));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const rows = snap.docs.map((d) => ({ id: d.id, ...(d.data() as ClassDoc) }));
-        rows.sort((a, b) => b.createdAt - a.createdAt);
-        setClasses(rows);
-        setLoaded(true);
-      },
-      (err) => {
-        console.error("Failed to load classes", err);
-        setLoaded(true);
-      }
-    );
-    return () => unsub();
+    // Two lists, merged: what I own, and what I co-teach (coTeacherIds, see CoTeachersPanel).
+    return listenMerged("classes", uid, (rows: (ClassDoc & { id: string })[]) => {
+      setClasses(rows);
+      setLoaded(true);
+    });
   }, [uid]);
 
   useEffect(() => {
     if (!uid) return;
-    const q = query(collection(db, "courses"), where("teacherId", "==", uid));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const rows = snap.docs.map((d) => ({ id: d.id, ...(d.data() as CourseDoc) }));
-        rows.sort((a, b) => b.createdAt - a.createdAt);
-        setCourses(rows);
-      },
-      (err) => console.error("Failed to load classes", err)
-    );
-    return () => unsub();
+    return listenMerged("courses", uid, (rows: (CourseDoc & { id: string })[]) => setCourses(rows));
   }, [uid]);
 
   function statusHref(c: ClassDoc & { id: string }) {
@@ -153,13 +183,17 @@ export default function MyClassesPage() {
                       </span>
                     )}
                   </Link>
-                  <button
-                    type="button"
-                    className="text-sm text-tw-grey underline px-5"
-                    onClick={() => setDeleting(`course:${course.id}`)}
-                  >
-                    Delete
-                  </button>
+                  {course.teacherId === uid ? (
+                    <button
+                      type="button"
+                      className="text-sm text-tw-grey underline px-5"
+                      onClick={() => setDeleting(`course:${course.id}`)}
+                    >
+                      Delete
+                    </button>
+                  ) : (
+                    <span className="text-xs text-tw-grey px-5">Co-teacher</span>
+                  )}
                 </div>
                 {deleting === `course:${course.id}` && (
                   <DeletePanel

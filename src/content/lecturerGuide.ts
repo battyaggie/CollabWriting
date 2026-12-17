@@ -44,8 +44,16 @@ export const lecturerGuide = `
 <li>The class code stays the same every week. Students always enter the same code; it takes them to your open exercise(s).</li>
 </ol>
 <h3>Class list (optional)</h3>
-<p>On the class page, the panel <b>Class list</b> lets you plan groups before class. Press <b>Add a class list</b>, type or paste <b>first names only</b>, one per line, and press <b>Save class list</b>. You can paste a column from Excel or Moodle: if you paste several columns, only the first one is kept, and a header such as “First name” is skipped. When two students share a first name, add an initial (“Anna M.”, “Anna K.”); the app will not save a list with the same name twice. Anyone with the class code can see the list.</p>
+<p>On the class page, the panel <b>Class list</b> lets you plan groups before class. Press <b>Add a class list</b>, type or paste <b>first names only</b>, one per line, and press <b>Save class list</b>. You can paste a column from Excel or Moodle: if you paste several columns, only the first one is kept, and a header such as “First name” is skipped. When two students share a first name, add an initial (“Anna M.”, “Anna K.”); the app will not save a list with the same name twice. Anyone with the class code can see the list. Only the owner of the class can change it; co-teachers can plan groups with it.</p>
 <p>With a class list, students no longer type a nickname: after entering the class code they <b>choose their name</b> from the list and set their PIN, and from then on nobody else can use that name. A student whose name is missing can press <b>My name isn’t on the list</b> and type a nickname as before. If you change a name on the list later, that student has to set a new PIN with the new name.</p>
+<h3>Co-teachers and substitutes</h3>
+<p>If another lecturer is going to take your class (for example while you are ill), add them as a <b>co-teacher</b> on the class page, under <b>Co-teachers</b>: type their email address and press <b>Add co-teacher</b>. They need a teacher account on the app first (an administrator approves it on <b>Teacher accounts</b>).</p>
+<ul>
+<li>The class then appears in their <b>My Classes</b> list, marked “Co-teacher”. They can open new exercises, run the waiting room, groups, dashboard, projector and Hot Seat, give feedback (in red, as “Teacher”), reset PINs, close and reopen exercises.</li>
+<li>Everything stays in <b>your</b> class: you see all exercises, texts and feedback for grading, including exercises they opened.</li>
+<li>Only you can delete exercises or the class, and add or remove co-teachers. Press <b>Remove</b> next to their address when you are back.</li>
+<li>Co-teachers work for whole classes, not for single sessions, and only on the online (Vercel) version of the app for now.</li>
+</ul>
 <p class="small"><b>Single sessions.</b> The older single-session screen (a class with exactly one task) still works, and such sessions are listed under “Single sessions (no class)”.</p>
 <h2>3. Open a writing exercise</h2>
 <ol>
@@ -108,7 +116,7 @@ export const lecturerGuide = `
 <h2>10. Closing, reopening and deleting</h2>
 <ul>
 <li><b>Close this exercise</b> (dashboard, or <b>Close</b> in the exercise list): students can still read, print and download, but nothing can be changed, including comments. Use it after the class or the deadline. <b>Reopen</b> undoes it.</li>
-<li><b>Delete</b> (My Classes, class page): permanently deletes an exercise or a whole class with all texts, comments, feedback, nicknames and PINs. You must type the class code to confirm. <b>It cannot be undone.</b> Export the CSV and save the PDFs first.</li>
+<li><b>Delete</b> (My Classes, class page; only the teacher who created the class): permanently deletes an exercise or a whole class with all texts, comments, feedback, nicknames and PINs. You must type the class code to confirm. <b>It cannot be undone.</b> Export the CSV and save the PDFs first.</li>
 </ul>
 <h2>Suggested lesson flow (45–90 minutes)</h2>
 <div class="tablewrap"><table>
