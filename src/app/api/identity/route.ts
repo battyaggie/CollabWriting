@@ -75,9 +75,10 @@ export async function POST(req: Request) {
   if (body.action === "release" || body.action === "reset") {
     // Teachers only, and only for their own class (`scope` is a class code, or an exercise code for a single session).
     if (isStudent) return reply(403, "denied", "Teachers only.");
-    const owner =
-      (await db.doc(`courses/${scope}`).get()).data()?.teacherId ?? (await db.doc(`classes/${scope}`).get()).data()?.teacherId;
-    if (!owner || owner !== caller.uid) return reply(403, "denied", "This is not your class.");
+    // The owner or a co-teacher (coTeacherIds, see src/app/api/co-teachers/route.ts).
+    const scopeDoc = (await db.doc(`courses/${scope}`).get()).data() ?? (await db.doc(`classes/${scope}`).get()).data();
+    const teachers = scopeDoc ? [scopeDoc.teacherId, ...((scopeDoc.coTeacherIds as string[] | undefined) ?? [])] : [];
+    if (!teachers.includes(caller.uid)) return reply(403, "denied", "This is not your class.");
 
     if (body.action === "reset") {
       // A forgotten PIN: the nickname keeps its identity, the student has half an hour to choose a new PIN.

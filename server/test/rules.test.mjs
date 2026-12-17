@@ -110,3 +110,27 @@ test("unknown paths, collection paths and a refused write inside a batch are all
   no(s, T, set("classes/c1/groups/g2", { n: 1 }), set("other/x", { n: 1 }));
   assert.throws(() => rules.canWrite(T, [upd("classes/none", { a: 1 })], s), { code: "not-found" });
 });
+
+test("co-teachers: run everything in the class, but cannot delete it or change who teaches", () => {
+  const s = setup();
+  s.commit([
+    set("courses/k2", { teacherId: "teacher1", coTeacherIds: ["teacher2"], activeExerciseId: null }),
+    set("classes/e2", { teacherId: "teacher1", courseId: "k2", coTeacherIds: ["teacher2"], status: "live" }),
+  ]);
+  ok(s, T2, upd("classes/e2", { status: "completed" }));
+  ok(s, T2, set("classes/e2/groups/g9", { name: "G" }));
+  ok(s, T2, upd("courses/k2", { activeExerciseId: "e2" }));
+  no(s, T2, upd("courses/k2", { className: "x" }));
+  no(s, T2, upd("classes/e2", { coTeacherIds: ["teacher2", "teacher3"] }));
+  no(s, T2, upd("classes/e2", { teacherId: "teacher2" }));
+  no(s, T2, del("classes/e2"));
+  no(s, T2, del("courses/k2"));
+  // New exercises belong to the owner, with the class's co-teachers.
+  ok(s, T2, set("classes/e3", { teacherId: "teacher1", courseId: "k2", coTeacherIds: ["teacher2"] }));
+  no(s, T2, set("classes/e3", { teacherId: "teacher1", courseId: "k2", coTeacherIds: ["teacher2", "x"] }));
+  no(s, T2, set("classes/e3", { teacherId: "teacher1", courseId: "k1" })); // not a co-teacher of k1
+  // Someone else is not a teacher here; the owner still is.
+  no(s, { uid: "teacher3", isAnonymous: false }, upd("classes/e2", { status: "live" }));
+  ok(s, T, upd("classes/e2", { coTeacherIds: [] }));
+  ok(s, T, del("classes/e2"));
+});

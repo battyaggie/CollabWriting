@@ -6,11 +6,12 @@ import { collection, doc, getDoc, getDocs, runTransaction, updateDoc } from "fir
 import { db } from "@/lib/firebase";
 import { normalizeCode } from "@/lib/classCode";
 import { fetchOpenExercises, hasSessionFor, type ExerciseRow } from "@/lib/openExercises";
+import { plannedGroupFor } from "@/lib/classList";
 import { IdentityError, PIN_MAX, claimIdentity, pinProblem } from "@/lib/identity";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { JoinQrCode } from "@/components/JoinQrCode";
 import { ManualLinks } from "@/components/ManualLinks";
-import type { ClassDoc, CourseDoc, StudentSession } from "@/lib/types";
+import type { ClassDoc, CourseDoc, GroupDoc, StudentSession } from "@/lib/types";
 
 export default function JoinPage() {
   const router = useRouter();
@@ -23,6 +24,46 @@ export default function JoinPage() {
   const [choices, setChoices] = useState<ExerciseRow[] | null>(null);
   /** The exercise the teacher marked as the latest one (shown with a tag in the list). */
   const [latestId, setLatestId] = useState<string | null>(null);
+  /** The class list of the class the code belongs to (first names), or null when the class has none. */
+  const [roster, setRoster] = useState<string[] | null>(null);
+  /** The student said their name is not on the class list: they type a nickname instead. */
+  const [notOnList, setNotOnList] = useState(false);
+
+  // Look up the class list as soon as a code has been typed, so the student can pick their name from it.
+  useEffect(() => {
+    const typed = normalizeCode(code);
+    if (!typed) {
+      setRoster(null);
+      return;
+    }
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      try {
+        let courseCode = typed;
+        let courseSnap = await getDoc(doc(db, "courses", courseCode));
+        if (!courseSnap.exists()) {
+          const ex = await getDoc(doc(db, "classes", typed));
+          const cid = ex.exists() ? (ex.data() as ClassDoc).courseId : null;
+          if (!cid) {
+            if (!cancelled) setRoster(null);
+            return;
+          }
+          courseCode = cid;
+          courseSnap = await getDoc(doc(db, "courses", courseCode));
+        }
+        const list = courseSnap.exists() ? (courseSnap.data() as CourseDoc).roster ?? [] : [];
+        if (!cancelled) setRoster(list.length > 0 ? list : null);
+      } catch {
+        if (!cancelled) setRoster(null);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [code]);
+
+  const pickFromList = roster !== null && !notOnList;
 
   // Remember the class code and nickname from last time (and accept ?code=BMR in the address).
   useEffect(() => {
@@ -63,7 +104,7 @@ export default function JoinPage() {
       return;
     }
     if (!alias) {
-      setError("Enter a nickname.");
+      setError(pickFromList ? "Choose your name from the list." : "Enter a nickname.");
       return;
     }
     const pinIssue = pinProblem(pin);
@@ -159,6 +200,22 @@ export default function JoinPage() {
         }
       }
 
+      // The teacher may have planned the groups with the class list: a student whose name is in a group
+      // goes straight into it. Not being placed is not an error (the teacher places them by hand).
+      try {
+        const mine = await getDoc(studentRef);
+        if (mine.exists() && !(mine.data() as { groupId?: string | null }).groupId) {
+          const groupsSnap = await getDocs(collection(db, "classes", classId, "groups"));
+          const planned = plannedGroupFor(
+            alias,
+            groupsSnap.docs.map((d) => ({ id: d.id, plannedNames: (d.data() as GroupDoc).plannedNames }))
+          );
+          if (planned) await updateDoc(studentRef, { groupId: planned });
+        }
+      } catch (err) {
+        console.error("Placing the student in their planned group failed", err);
+      }
+
       const session: StudentSession = { classId, studentId: user.uid, alias };
       localStorage.setItem(`tw-session-${classId}`, JSON.stringify(session));
       localStorage.setItem("tw-last-join", JSON.stringify({ code: typedCode, alias, classId }));
@@ -170,7 +227,13 @@ export default function JoinPage() {
       router.push(`/s/${classId}`);
     } catch (err) {
       console.error(err);
-      setError(err instanceof IdentityError ? err.message : "Something went wrong joining the class. Please try again.");
+      setError(
+        err instanceof IdentityError
+          ? err.code === "wrong" && pickFromList && /match/i.test(err.message)
+            ? "That PIN doesn't match this name. Check your PIN; if you have forgotten it, or someone else has used your name, ask your teacher to reset the PIN."
+            : err.message
+          : "Something went wrong joining the class. Please try again."
+      );
       setLoading(false);
     }
   }
@@ -228,6 +291,34 @@ export default function JoinPage() {
               autoFocus
             />
           </div>
+          {pickFromList ? (
+            <div className="tw-field">
+              <label htmlFor="tw-name">Your name</label>
+              <select
+                id="tw-name"
+                value={roster!.includes(name) ? name : ""}
+                onChange={(e) => setName(e.target.value)}
+                className="text-lg"
+              >
+                <option value="">Choose your name…</option>
+                {roster!.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="text-xs text-tw-grey underline self-start bg-transparent border-0 p-0"
+                onClick={() => {
+                  setNotOnList(true);
+                  setName("");
+                }}
+              >
+                My name isn&rsquo;t on the list
+              </button>
+            </div>
+          ) : (
           <div className="tw-field">
             <label htmlFor="tw-name">Your nickname</label>
             <input
@@ -238,7 +329,17 @@ export default function JoinPage() {
               onChange={(e) => setName(e.target.value)}
               autoComplete="username"
             />
+            {roster !== null && (
+              <button
+                type="button"
+                className="text-xs text-tw-grey underline self-start bg-transparent border-0 p-0"
+                onClick={() => setNotOnList(false)}
+              >
+                Choose my name from the class list
+              </button>
+            )}
           </div>
+          )}
           <div className="tw-field">
             <label htmlFor="tw-pin">Your PIN</label>
             <input
@@ -251,8 +352,9 @@ export default function JoinPage() {
               autoComplete="current-password"
             />
             <span className="text-xs text-tw-grey">
-              Choose a PIN you will remember. With the same nickname and PIN you can get back to your text on another
-              device, for example at home. Joining for the first time? This sets your PIN.
+              Choose a PIN you will remember. With the same {pickFromList ? "name" : "nickname"} and PIN you can get back to your text on another
+              device, for example at home. Joining for the first time? This sets your PIN, and nobody else can use
+              your {pickFromList ? "name" : "nickname"} after that.
             </span>
           </div>
           {error && <p className="text-sm text-[#C1440E] m-0">{error}</p>}
@@ -262,7 +364,7 @@ export default function JoinPage() {
         </form>
         )}
         <JoinQrCode />
-        <PrivacyNotice />
+        <PrivacyNotice classList={pickFromList} />
         <ManualLinks who="student" />
       </div>
       <a
