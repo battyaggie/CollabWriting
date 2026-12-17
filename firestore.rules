@@ -13,9 +13,20 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // The teacher of an exercise is its owner (teacherId) or a co-teacher (coTeacherIds), e.g. a substitute who
+    // runs the class while the owner is away. Co-teachers are added and removed by the owner through
+    // src/app/api/co-teachers/route.ts, which copies the list from the class (course) onto each of its exercises.
     function isTeacherOf(classId) {
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/classes/$(classId)).data.teacherId == request.auth.uid;
+      return isSignedIn() && isTeacherIn(get(/databases/$(database)/documents/classes/$(classId)).data);
+    }
+
+    function isTeacherIn(data) {
+      return data.teacherId == request.auth.uid || request.auth.uid in data.get('coTeacherIds', []);
+    }
+
+    // Only the owner may change who owns or co-teaches something; co-teachers may change everything else.
+    function keepsTeachers() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId', 'coTeacherIds', 'coTeacherEmails']);
     }
 
     // An exercise is "closed" when its status is "completed": nothing in it can be changed any more
@@ -48,15 +59,31 @@ service cloud.firestore {
     match /courses/{courseId} {
       allow read: if true;
       allow create: if isApprovedTeacher() && request.resource.data.teacherId == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+      // A co-teacher may mark the latest exercise (that is all the screens change on a class), nothing else.
+      allow update: if isSignedIn() && (resource.data.teacherId == request.auth.uid ||
+        (request.auth.uid in resource.data.get('coTeacherIds', []) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeExerciseId'])));
+      allow delete: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+    }
+
+    function coTeacherCreates() {
+      let courseId = request.resource.data.get('courseId', null);
+      let course = get(/databases/$(database)/documents/courses/$(courseId)).data;
+      return courseId is string &&
+        request.auth.uid in course.get('coTeacherIds', []) &&
+        request.resource.data.teacherId == course.teacherId &&
+        request.resource.data.get('coTeacherIds', []) == course.get('coTeacherIds', []);
     }
 
     match /classes/{classId} {
       // Public read so a student can look up a class by its code before joining,
       // and so live projector/dashboard views work. No sensitive data lives here.
       allow read: if true;
-      allow create: if isApprovedTeacher() && request.resource.data.teacherId == request.auth.uid;
-      allow update, delete: if isTeacherOf(classId);
+      // The owner creates exercises for themselves. A co-teacher creates them for the class's owner, with the
+      // class's co-teachers, so the owner keeps seeing (and owning) every exercise of the class.
+      allow create: if isApprovedTeacher() && (request.resource.data.teacherId == request.auth.uid || coTeacherCreates());
+      allow update: if isSignedIn() && (resource.data.teacherId == request.auth.uid || (isTeacherIn(resource.data) && keepsTeachers()));
+      allow delete: if isSignedIn() && resource.data.teacherId == request.auth.uid;
 
       match /students/{studentId} {
         allow read: if true;

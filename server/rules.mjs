@@ -52,7 +52,12 @@ export const firestoreRules = {
       return classCache.get(classId);
     };
     // Like Firestore's get(): a class that does not exist makes the rule fail.
-    const isTeacherOf = (classId) => signedIn && klass(classId) !== null && klass(classId).teacherId === uid;
+    // The owner (teacherId) or a co-teacher (coTeacherIds), as in firestore.rules.
+    const isTeacherIn = (data) => data.teacherId === uid || (Array.isArray(data.coTeacherIds) && data.coTeacherIds.includes(uid));
+    const isTeacherOf = (classId) => signedIn && klass(classId) !== null && isTeacherIn(klass(classId));
+    const changed = (cur, next) =>
+      [...new Set([...Object.keys(cur), ...Object.keys(next)])].filter((k) => JSON.stringify(cur[k]) !== JSON.stringify(next[k]));
+    const TEACHER_FIELDS = ["teacherId", "coTeacherIds", "coTeacherEmails"];
     const isOpen = (classId) => klass(classId) !== null && klass(classId).status !== "completed";
 
     for (const w of writes) {
@@ -69,10 +74,19 @@ export const firestoreRules = {
       let ok = false;
       switch (c.kind) {
         case "course":
-          ok = signedIn && (op === "create" ? next.teacherId === uid : cur.teacherId === uid);
+          if (op === "create" || op === "delete") ok = signedIn && (op === "create" ? next : cur).teacherId === uid;
+          // A co-teacher may only mark the latest exercise.
+          else ok = signedIn && (cur.teacherId === uid || (isTeacherIn(cur) && changed(cur, next).every((k) => k === "activeExerciseId")));
           break;
         case "class":
-          ok = signedIn && (op === "create" ? next.teacherId === uid : isTeacherOf(c.classId));
+          if (op === "create") {
+            // A co-teacher creates exercises for the class's owner, with the class's co-teachers.
+            const course = next.courseId ? store.getDoc(`courses/${next.courseId}`)?.data ?? null : null;
+            ok = signedIn && (next.teacherId === uid ||
+              (course !== null && (course.coTeacherIds ?? []).includes(uid) && next.teacherId === course.teacherId &&
+               JSON.stringify(next.coTeacherIds ?? []) === JSON.stringify(course.coTeacherIds ?? [])));
+          } else if (op === "delete") ok = signedIn && cur.teacherId === uid;
+          else ok = signedIn && (cur.teacherId === uid || (isTeacherIn(cur) && !changed(cur, next).some((k) => TEACHER_FIELDS.includes(k))));
           break;
         case "student":
           if (op === "create") ok = signedIn && uid === c.id;

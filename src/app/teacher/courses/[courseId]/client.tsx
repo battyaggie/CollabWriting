@@ -8,6 +8,8 @@ import { auth, db } from "@/lib/firebase";
 import { makeClassCode } from "@/lib/classCode";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { DeletePanel } from "@/components/DeletePanel";
+import { CoTeachersPanel } from "@/components/CoTeachersPanel";
+import { isLocalBackend } from "@/lib/backend";
 import { deleteCourse, deleteExerciseOfCourse } from "@/lib/deleteClass";
 import type { ClassDoc, CourseDoc } from "@/lib/types";
 
@@ -101,7 +103,9 @@ export default function CoursePage() {
       const data: ClassDoc = {
         classCode: classId,
         courseId: course.courseCode,
-        teacherId: uid,
+        // A co-teacher creates the exercise for the class's owner, so the owner keeps seeing it (firestore.rules).
+        teacherId: course.teacherId,
+        coTeacherIds: course.coTeacherIds ?? [],
         semester: course.semester,
         className: course.className,
         taskName: taskName.trim(),
@@ -136,7 +140,9 @@ export default function CoursePage() {
       </div>
     );
   }
-  if (course === null || (uid && course.teacherId !== uid)) {
+  const isOwner = !!uid && course !== null && course.teacherId === uid;
+  const isCoTeacher = !!uid && course !== null && (course.coTeacherIds ?? []).includes(uid);
+  if (course === null || (uid && !isOwner && !isCoTeacher)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-tw-bg">
         <p className="text-tw-grey">This class wasn&rsquo;t found.</p>
@@ -155,6 +161,12 @@ export default function CoursePage() {
           <h1 className="font-display text-2xl text-tw-navy m-0">
             {course.semester} &middot; {course.className}
           </h1>
+          {isCoTeacher && (
+            <p className="text-sm text-tw-grey m-0 mt-1">
+              You are a co-teacher of this class: you can run its exercises and see all work. Only the teacher who
+              created it can delete exercises or the class.
+            </p>
+          )}
         </div>
 
         <div className="bg-white border border-tw-grey-light rounded-xl p-6 flex items-center justify-between gap-6">
@@ -243,9 +255,11 @@ export default function CoursePage() {
                   Close
                 </button>
               )}
-              <button type="button" className="text-sm text-tw-grey underline" onClick={() => setDeleting(c.id)}>
-                Delete
-              </button>
+              {isOwner && (
+                <button type="button" className="text-sm text-tw-grey underline" onClick={() => setDeleting(c.id)}>
+                  Delete
+                </button>
+              )}
             </div>
             {deleting === c.id && (
               <DeletePanel
@@ -262,6 +276,9 @@ export default function CoursePage() {
           ))}
         </div>
 
+        {isOwner && !isLocalBackend && <CoTeachersPanel courseId={courseId} emails={course.coTeacherEmails ?? []} />}
+
+        {isOwner && (
         <div className="flex flex-col gap-3 mt-6">
           {deleting === "course" ? (
             <DeletePanel
@@ -280,6 +297,7 @@ export default function CoursePage() {
             </button>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -126,8 +126,10 @@ export function createBackend({
   /** `scope` is a class code (or, for a single session, an exercise code); only its own teacher may pass. */
   function requireTeacherOfScope(c, scope) {
     if (!c.user || c.user.isAnonymous) throw new StoreError("permission-denied", "Teachers only.");
-    const owner = store.getDoc(`courses/${scope}`)?.data?.teacherId ?? store.getDoc(`classes/${scope}`)?.data?.teacherId;
-    if (!owner || owner !== c.user.uid) throw new StoreError("permission-denied", "This is not your class.");
+    // The owner or a co-teacher, as in firestore.rules.
+    const found = store.getDoc(`courses/${scope}`)?.data ?? store.getDoc(`classes/${scope}`)?.data;
+    const teachers = found ? [found.teacherId, ...(found.coTeacherIds ?? [])] : [];
+    if (!teachers.includes(c.user.uid)) throw new StoreError("permission-denied", "This is not your class.");
   }
 
   function requireAdmin(c) {
